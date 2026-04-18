@@ -1,0 +1,11 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "run-main",
+            "type": "shell",
+            "command": "/home/feng/.local/bin/uv run python src/main.py",
+            "group": "test"
+        }
+    ]
+}

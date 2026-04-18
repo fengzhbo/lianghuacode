@@ -1,0 +1,30 @@
+# Lianghua Code 配置文件
+
+app:
+  name: "Lianghua Code"
+  version: "0.1.0"
+  
+data:
+  source: "yahoo"
+  cache_enabled: true
+  cache_dir: "./data/cache"
+  default_period: "1y"
+  default_interval: "1d"
+  
+trading:
+  initial_capital: 100000
+  commission_rate: 0.001
+  slippage: 0.001
+  max_position_size: 0.1
+  
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "./logs/trading.log"
+  max_bytes: 10485760  # 10MB
+  backup_count: 5
+  
+backtest:
+  start_date: "2020-01-01"
+  end_date: "2024-01-01"
+  benchmark: "^GSPC"  # S&P 500
