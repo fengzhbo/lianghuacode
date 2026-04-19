@@ -11,3 +11,6 @@ from pathlib import Path
 src_path = Path(__file__).parent.parent / "src"
 if str(src_path) not in sys.path:
     sys.path.insert(0, str(src_path))
+
+# 为了运行示例，我们也需要确保在执行示例脚本时能找到模块
+# 这在直接运行示例时是必要的

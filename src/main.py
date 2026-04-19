@@ -21,7 +21,7 @@ def main():
     # 1. 获取数据
     print("\n📊 步骤 1: 获取股票数据...")
     fetcher = DataFetcher()
-    df = fetcher.fetch_stock_data("AAPL", period="6mo", interval="1d")
+    df = fetcher.fetch_stock_data("000001", period="6mo", interval="1d")
     
     if df is None:
         logger.error("无法获取数据，程序退出")
@@ -33,7 +33,7 @@ def main():
     
     # 2. 初始化策略
     print("\n🎯 步骤 2: 初始化交易策略...")
-    strategy = MovingAverageStrategy(short_window=20, long_window=50)
+    strategy = MovingAverageStrategy(short_window=30, long_window=60)
     strategy.initialize()
     
     # 3. 运行策略（模拟）

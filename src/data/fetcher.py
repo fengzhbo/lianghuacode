@@ -112,6 +112,7 @@ class DataFetcher:
         cache_dir: str = "./data/cache",
         max_retries: int = 5,
         retry_delay: float = 3.0,
+        use_local_data_first: bool = True,  # 是否优先使用本地数据源
     ):
         """
         初始化数据获取器
@@ -121,19 +122,48 @@ class DataFetcher:
             cache_dir: 缓存目录
             max_retries: 最大重试次数（应对限流），默认5次
             retry_delay: 初始重试延迟（秒），使用指数退避，默认3秒
+            use_local_data_first: 是否优先使用本地数据源（如通达信）
         """
         self.cache_enabled = cache_enabled
         self.cache_dir = Path(cache_dir)
         self.sources: List[DataSource] = []
         
-        # 添加默认数据源
-        self.add_source(YahooFinanceSource(max_retries=max_retries, retry_delay=retry_delay))
+        # 根据配置添加数据源
+        if use_local_data_first:
+            # 首先尝试添加本地数据源
+            self._add_local_sources()
+        
+        # 添加远程数据源
+        self._add_remote_sources(max_retries, retry_delay)
         
         if cache_enabled:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
-            logger.info(f"数据获取器初始化完成，缓存目录: {self.cache_dir}")
+            logger.info(f"数据获取器初始化完成，缓存目录: {self.cache_dir}，数据源数量: {len(self.sources)}")
         else:
-            logger.info(f"数据获取器初始化完成（缓存已禁用）")
+            logger.info(f"数据获取器初始化完成（缓存已禁用），数据源数量: {len(self.sources)}")
+
+    def _add_local_sources(self):
+        """
+        添加本地数据源（如通达信）
+        """
+        try:
+            # 尝试添加通达信数据源
+            from .tongxin_source import TongXinDataSource
+            tongxin_source = TongXinDataSource()
+            self.add_source(tongxin_source)
+            logger.info("已添加通达信数据源（本地）")
+        except ImportError:
+            logger.warning("无法导入通达信数据源模块")
+        except Exception as e:
+            logger.warning(f"初始化通达信数据源失败: {e}")
+
+    def _add_remote_sources(self, max_retries: int, retry_delay: float):
+        """
+        添加远程数据源（如Yahoo Finance）
+        """
+        # 注意：根据用户需求，暂时不添加Yahoo Finance数据源
+        # 如果需要可以通过 add_source 方法手动添加
+        logger.info("远程数据源已禁用（按用户需求）")
 
     def add_source(self, source: DataSource):
         """
@@ -191,6 +221,16 @@ class DataFetcher:
                     df = source.fetch_data(symbol, period, interval)
                     if df is not None and not df.empty:
                         logger.info(f"从 {type(source).__name__} 成功获取数据")
+                        
+                        # 检查是否需要缓存此数据源的数据
+                        should_cache = self._should_cache_source(source)
+                        
+                        if should_cache and self.cache_enabled:
+                            # 保存到缓存
+                            cache_file = self._get_cache_path(symbol, period, interval)
+                            df.to_pickle(cache_file)
+                            logger.info(f"数据已缓存到: {cache_file}")
+                        
                         break
                     else:
                         logger.warning(f"{type(source).__name__} 未返回有效数据，尝试下一个数据源")
@@ -202,12 +242,6 @@ class DataFetcher:
                 logger.warning(f"所有数据源都无法获取 {symbol} 的数据")
                 return None
             
-            # 保存到缓存
-            if self.cache_enabled:
-                cache_file = self._get_cache_path(symbol, period, interval)
-                df.to_pickle(cache_file)
-                logger.info(f"数据已缓存到: {cache_file}")
-            
             logger.info(f"成功获取 {len(df)} 条数据")
             return df
         
@@ -215,40 +249,23 @@ class DataFetcher:
             logger.error(f"获取数据失败 [{symbol}]: {e}", exc_info=True)
             return None
 
-    def fetch_multiple_stocks(
-        self,
-        symbols: List[str],
-        period: str = "1y",
-        interval: str = "1d",
-    ) -> Dict[str, pd.DataFrame]:
+    def _should_cache_source(self, source: DataSource) -> bool:
         """
-        批量获取多只股票的数据
+        判断是否应该缓存某个数据源的数据
         
         Args:
-            symbols: 股票代码列表
-            period: 时间周期
-            interval: 数据间隔
-        
-        Returns:
-            字典，键为股票代码，值为对应的 DataFrame
-        """
-        data = {}
-        total = len(symbols)
-        
-        logger.info(f"开始批量获取 {total} 只股票的数据")
-        
-        for i, symbol in enumerate(symbols, 1):
-            logger.info(f"进度: {i}/{total} - {symbol}")
-            df = self.fetch_stock_data(symbol, period, interval)
-            if df is not None:
-                data[symbol] = df
+            source: 数据源对象
             
-            # 在请求之间添加延迟，避免触发限流
-            if i < total:
-                time.sleep(1.0)
+        Returns:
+            是否应该缓存
+        """
+        source_type_name = type(source).__name__
         
-        logger.info(f"批量获取完成，成功获取 {len(data)}/{total} 只股票")
-        return data
+        # Mock 和 TongXin 数据源不缓存
+        if 'Mock' in source_type_name or 'TongXin' in source_type_name:
+            return False
+        
+        return True
 
     def _get_cache_path(self, symbol: str, period: str, interval: str) -> Path:
         """获取缓存文件路径"""
